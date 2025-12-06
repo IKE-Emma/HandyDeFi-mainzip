@@ -3,8 +3,10 @@
  * Integrates with smart contracts for real on-chain operations
  */
 
-const RPC_URL = import.meta.env.VITE_MOVEMENT_RPC_URL || 'https://bardock.movementlabs.xyz/v1';
-const REST_URL = (import.meta.env.VITE_MOVEMENT_RPC_URL || 'https://bardock.movementlabs.xyz/v1').replace('/v1', '');
+// Movement Network Bardock Testnet endpoints
+const RPC_URL = import.meta.env.VITE_MOVEMENT_RPC_URL || 'https://testnet.bardock.movementnetwork.xyz/v1';
+const REST_URL = 'https://testnet.bardock.movementnetwork.xyz/v1';
+const FAUCET_URL = import.meta.env.VITE_FAUCET_URL || 'https://faucet.testnet.bardock.movementnetwork.xyz';
 const ESCROW_CONTRACT = import.meta.env.VITE_ESCROW_CONTRACT_ADDRESS || '0x1';
 const STAKING_CONTRACT = import.meta.env.VITE_STAKING_CONTRACT_ADDRESS || '0x2';
 const SWAP_CONTRACT = import.meta.env.VITE_SWAP_CONTRACT_ADDRESS || '0x3';
@@ -258,35 +260,135 @@ export async function verifyTestnetConnection(): Promise<boolean> {
  * Gets testnet faucet URL for getting test tokens
  */
 export function getFaucetUrl(): string {
-  return import.meta.env.VITE_FAUCET_URL || 'https://faucet.movementlabs.xyz/';
+  return FAUCET_URL;
+}
+
+/**
+ * Normalizes address to proper format (0x + 64 hex chars)
+ */
+export function normalizeAddress(address: string): string {
+  let normalizedAddress = address;
+  if (!address.startsWith('0x')) {
+    normalizedAddress = '0x' + address;
+  }
+  const hex = normalizedAddress.slice(2);
+  return '0x' + hex.padStart(64, '0');
 }
 
 /**
  * Formats testnet address for faucet claim
  */
 export function formatAddressForFaucet(address: string): string {
-  // Remove 0x prefix if present for some faucets
-  return address.startsWith('0x') ? address.slice(2) : address;
+  return normalizeAddress(address);
 }
 
 /**
- * Opens faucet in new window for token claiming
+ * Claims MOVE tokens from the Movement Network Bardock faucet
+ * Returns the amount claimed or throws an error
+ */
+export async function claimFromFaucet(address: string): Promise<{ success: boolean; txHash?: string; amount?: number; error?: string }> {
+  try {
+    const normalizedAddress = normalizeAddress(address);
+    console.log(`Claiming from faucet for address: ${normalizedAddress}`);
+    
+    // Try the mint endpoint (Aptos-compatible faucet API)
+    const response = await fetch(`${FAUCET_URL}/mint`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        address: normalizedAddress,
+        amount: 100000000, // 1 MOVE (8 decimals)
+      }),
+    });
+
+    if (response.ok) {
+      const data = await response.json();
+      console.log('Faucet claim successful:', data);
+      return {
+        success: true,
+        txHash: data.txnHash || data.hash || data.txHash,
+        amount: 1, // 1 MOVE
+      };
+    }
+
+    // Try alternative endpoint format (query params)
+    const altResponse = await fetch(`${FAUCET_URL}/mint?address=${normalizedAddress}&amount=100000000`, {
+      method: 'POST',
+    });
+
+    if (altResponse.ok) {
+      const data = await altResponse.json();
+      console.log('Faucet claim successful (alt endpoint):', data);
+      return {
+        success: true,
+        txHash: data.txnHash || data.hash || data.txHash,
+        amount: 1,
+      };
+    }
+
+    // Try fund endpoint (some Aptos faucets use this)
+    const fundResponse = await fetch(`${FAUCET_URL}/fund`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        address: normalizedAddress,
+        amount: 100000000,
+      }),
+    });
+
+    if (fundResponse.ok) {
+      const data = await fundResponse.json();
+      console.log('Faucet fund successful:', data);
+      return {
+        success: true,
+        txHash: data.txnHash || data.hash,
+        amount: 1,
+      };
+    }
+
+    // If API calls fail, return error with instructions
+    const errorText = await response.text();
+    console.error('Faucet API error:', errorText);
+    return {
+      success: false,
+      error: 'Faucet API temporarily unavailable. Try the web faucet instead.',
+    };
+  } catch (error) {
+    console.error('Error claiming from faucet:', error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Failed to claim from faucet',
+    };
+  }
+}
+
+/**
+ * Opens faucet in new window for token claiming (fallback method)
  */
 export function openFaucet(address: string): void {
-  const faucetUrl = getFaucetUrl();
-  
-  // Ensure address is properly formatted (0x + 64 hex chars)
-  let normalizedAddress = address;
-  if (!address.startsWith('0x')) {
-    normalizedAddress = '0x' + address;
-  }
-  // Pad to 64 characters
-  const hex = normalizedAddress.slice(2);
-  normalizedAddress = '0x' + hex.padStart(64, '0');
-  
+  const normalizedAddress = normalizeAddress(address);
   console.log('Opening faucet with address:', normalizedAddress);
   
-  // Try to open with address parameter
-  const urlWithAddress = `${faucetUrl}?address=${encodeURIComponent(normalizedAddress)}`;
-  window.open(urlWithAddress, 'faucet', 'width=600,height=800');
+  // Open Movement faucet with network parameter
+  const urlWithAddress = `https://faucet.movementnetwork.xyz/?network=bardock&address=${encodeURIComponent(normalizedAddress)}`;
+  window.open(urlWithAddress, 'faucet', 'width=700,height=900');
+}
+
+/**
+ * Gets the explorer URL for a transaction
+ */
+export function getExplorerUrl(txHash: string): string {
+  return `https://explorer.movementnetwork.xyz/txn/${txHash}?network=bardock+testnet`;
+}
+
+/**
+ * Gets the explorer URL for an account
+ */
+export function getAccountExplorerUrl(address: string): string {
+  const normalizedAddress = normalizeAddress(address);
+  return `https://explorer.movementnetwork.xyz/account/${normalizedAddress}?network=bardock+testnet`;
 }
