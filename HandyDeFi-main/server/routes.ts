@@ -2,7 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { sendOTPEmail } from "./email-service";
-import { generateContentHash, createAgreementContent } from "./utils";
+import { generateContentHash, createAgreementContent } from "@shared/document-utils";
 import { insertJobSchema, insertMilestoneSchema, insertTipSchema, insertStakeSchema, insertMessageSchema, insertJobDocumentSchema, insertAchievementSchema, insertApplicationSchema, stakes } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { z } from "zod";
@@ -125,6 +125,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         amount: created.amount.toString(),
         currency: created.currency || "USDC",
         description: created.description || undefined,
+        createdAt: created.createdAt.toISOString(),
       });
       const contentHash = generateContentHash(agreementContent);
       
