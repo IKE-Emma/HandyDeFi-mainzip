@@ -2,6 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { sendOTPEmail } from "./email-service";
+import { generateContentHash, createAgreementContent } from "./utils";
 import { insertJobSchema, insertMilestoneSchema, insertTipSchema, insertStakeSchema, insertMessageSchema, insertJobDocumentSchema, insertAchievementSchema, insertApplicationSchema, stakes } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { z } from "zod";
@@ -118,15 +119,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const job = insertJobSchema.parse(req.body);
       const created = await storage.createJob(job);
       
-      // Auto-create job agreement document with simple hash
-      const agreementContent = `JOB AGREEMENT: ${created.title} - ${created.amount} ${created.currency || "USDC"} - ${new Date().toISOString()}`;
-      let hash = 0;
-      for (let i = 0; i < agreementContent.length; i++) {
-        const char = agreementContent.charCodeAt(i);
-        hash = ((hash << 5) - hash) + char;
-        hash = hash & hash;
-      }
-      const contentHash = Math.abs(hash).toString(16);
+      // Auto-create job agreement document using shared utility
+      const agreementContent = createAgreementContent({
+        title: created.title,
+        amount: created.amount.toString(),
+        currency: created.currency || "USDC",
+        description: created.description || undefined,
+      });
+      const contentHash = generateContentHash(agreementContent);
       
       await storage.createJobDocument({
         jobId: created.id,
