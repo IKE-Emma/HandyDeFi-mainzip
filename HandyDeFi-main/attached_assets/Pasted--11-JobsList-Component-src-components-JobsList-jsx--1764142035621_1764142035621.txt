@@ -1,0 +1,84 @@
+// -------------------------
+// 11. JobsList Component (src/components/JobsList.jsx)
+// -------------------------
+import { useEffect, useState } from 'react';
+import { ethers } from 'ethers';
+import JobEscrowABI from '../contracts/JobEscrow.json';
+import { useSigner } from 'wagmi';
+import { JOB_ESCROW_ADDRESS } from '../utils/constants';
+
+export default function JobsList() {
+  const { data: signer } = useSigner();
+  const [jobs, setJobs] = useState([]);
+
+  async function fetchJobs() {
+    if (!signer) return;
+    const escrow = new ethers.Contract(JOB_ESCROW_ADDRESS, JobEscrowABI, signer);
+    const jobCount = await escrow.jobCounter();
+    let jobsArray = [];
+
+    for (let i = 1; i <= jobCount; i++) {
+      const job = await escrow.jobs(i);
+      jobsArray.push({ id: i, ...job });
+    }
+    setJobs(jobsArray);
+  }
+
+  useEffect(() => {
+    fetchJobs();
+    const interval = setInterval(fetchJobs, 10000); // refresh every 10s
+    return () => clearInterval(interval);
+  }, [signer]);
+
+  return (
+    <div className="mt-4">
+      <h2 className="text-xl font-bold mb-2">Open Jobs</h2>
+      {jobs.length === 0 && <p>No jobs available.</p>}
+      <ul className="space-y-2">
+        {jobs.map(job => (
+          <li key={job.id} className="border p-2 rounded">
+            <p><strong>Job ID:</strong> {job.id}</p>
+            <p><strong>Client:</strong> {job.client}</p>
+            <p><strong>Handyman:</strong> {job.handyman}</p>
+            <p><strong>Status:</strong> {Object.keys(JobEscrowABI.enums?.JobStatus || {})[job.status]}</p>
+            <p><strong>Amount:</strong> {ethers.utils.formatUnits(job.amount, 6)} USDC/WEUSD</p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+// -------------------------
+// 12. Usage in Home.jsx (src/pages/Home.jsx)
+// -------------------------
+import WalletButton from '../components/WalletButton';
+import StakeMove from '../components/StakeMove';
+import CreateJob from '../components/CreateJob';
+import FundJob from '../components/FundJob';
+import AcceptJob from '../components/AcceptJob';
+import ConfirmJob from '../components/ConfirmJob';
+import JobsList from '../components/JobsList';
+
+export default function Home() {
+  return (
+    <div className="p-4">
+      <header className="flex justify-between items-center mb-4">
+        <h1 className="text-2xl font-bold">Handyman DeFi Marketplace</h1>
+        <WalletButton />
+      </header>
+      <section className="mb-4">
+        <StakeMove />
+      </section>
+      <section className="mb-4">
+        <CreateJob />
+        <FundJob />
+        <AcceptJob />
+        <ConfirmJob />
+      </section>
+      <section>
+        <JobsList />
+      </section>
+    </div>
+  );
+}

@@ -1,0 +1,277 @@
+// -------------------------
+// Handyman DeFi Marketplace - Complete React Frontend
+// Features: Wallet Connect, $MOVE staking, Job creation, Fund/Accept/Confirm Job, Job Listing with filters, staking/rewards display, notifications
+// Built for Movement Network using USDC/WEUSD payments
+// -------------------------
+
+// Folder structure
+/*
+src/
+├── App.jsx
+├── main.jsx
+├── components/
+│   ├── Navbar.jsx
+│   ├── WalletButton.jsx
+│   ├── StakeMove.jsx
+│   ├── CreateJob.jsx
+│   ├── FundJob.jsx
+│   ├── AcceptJob.jsx
+│   ├── ConfirmJob.jsx
+│   ├── JobsList.jsx
+│   ├── JobFilters.jsx
+│   ├── StakingRewards.jsx
+│   └── Notifications.jsx
+├── pages/
+│   ├── Home.jsx
+│   └── Profile.jsx
+├── contracts/
+│   ├── HandymanRegistry.json
+│   └── JobEscrow.json
+├── utils/
+│   └── constants.js
+└── wallet/
+    └── config.js
+*/
+
+// -------------------------
+// src/utils/constants.js
+// -------------------------
+export const HANDY_REGISTRY_ADDRESS = '0xYourHandymanRegistryAddress';
+export const JOB_ESCROW_ADDRESS = '0xYourJobEscrowAddress';
+
+// -------------------------
+// src/wallet/config.js
+// -------------------------
+import { createConfig, configureChains, mainnet } from 'wagmi';
+import { injectedConnector } from 'wagmi/connectors/injected';
+import { createPublicClient, http } from 'viem';
+import { movement } from 'viem/chains';
+
+export const wagmiConfig = createConfig({
+  autoConnect: true,
+  connectors: [new injectedConnector({ chains: [movement] })],
+  publicClient: createPublicClient({ transport: http(), chain: movement }),
+});
+
+// -------------------------
+// src/components/WalletButton.jsx
+// -------------------------
+import { useAccount, useConnect, useDisconnect } from 'wagmi';
+export default function WalletButton() {
+  const { address, isConnected } = useAccount();
+  const { connect, connectors } = useConnect();
+  const { disconnect } = useDisconnect();
+
+  if (isConnected) {
+    return <button onClick={() => disconnect()} className="bg-gray-800 text-white px-4 py-2 rounded">{address.slice(0,6)}...{address.slice(-4)} (Disconnect)</button>;
+  }
+  return <button onClick={() => connect({ connector: connectors[0] })} className="bg-blue-600 text-white px-4 py-2 rounded">Connect Wallet</button>;
+}
+
+// -------------------------
+// src/components/StakeMove.jsx
+// -------------------------
+import { useState, useEffect } from 'react';
+import { ethers } from 'ethers';
+import HandymanRegistryABI from '../contracts/HandymanRegistry.json';
+import { useAccount, useSigner } from 'wagmi';
+import { HANDY_REGISTRY_ADDRESS } from '../utils/constants';
+
+export default function StakeMove() {
+  const { data: signer } = useSigner();
+  const { isConnected, address } = useAccount();
+  const [amount, setAmount] = useState('');
+  const [stakeInfo, setStakeInfo] = useState({ amount: 0, listed: false });
+
+  async function fetchStake() {
+    if (!signer) return;
+    const registry = new ethers.Contract(HANDY_REGISTRY_ADDRESS, HandymanRegistryABI, signer);
+    const stake = await registry.stakes(address);
+    const listed = await registry.listed(address);
+    setStakeInfo({ amount: ethers.utils.formatUnits(stake.amount, 18), listed });
+  }
+
+  useEffect(() => { fetchStake(); }, [signer]);
+
+  async function handleStake() {
+    if (!signer) return;
+    const registry = new ethers.Contract(HANDY_REGISTRY_ADDRESS, HandymanRegistryABI, signer);
+    const tx = await registry.stake(ethers.utils.parseUnits(amount, 18));
+    await tx.wait();
+    alert('Staked successfully!');
+    fetchStake();
+  }
+
+  if (!isConnected) return <p>Please connect wallet to stake $MOVE.</p>;
+
+  return (
+    <div>
+      <p>Staked: {stakeInfo.amount} $MOVE | Listed: {stakeInfo.listed ? 'Yes' : 'No'}</p>
+      <input type="number" value={amount} onChange={e => setAmount(e.target.value)} placeholder="Amount of $MOVE" className="border px-2 py-1 rounded" />
+      <button onClick={handleStake} className="bg-green-600 text-white px-4 py-2 ml-2 rounded">Stake</button>
+    </div>
+  );
+}
+
+// -------------------------
+// src/components/CreateJob.jsx, FundJob.jsx, AcceptJob.jsx, ConfirmJob.jsx
+// (as previously implemented) ...
+
+// -------------------------
+// src/components/JobsList.jsx
+// -------------------------
+import { useEffect, useState } from 'react';
+import { ethers } from 'ethers';
+import JobEscrowABI from '../contracts/JobEscrow.json';
+import { useSigner } from 'wagmi';
+import { JOB_ESCROW_ADDRESS } from '../utils/constants';
+import JobFilters from './JobFilters';
+
+export default function JobsList() {
+  const { data: signer } = useSigner();
+  const [jobs, setJobs] = useState([]);
+  const [filteredJobs, setFilteredJobs] = useState([]);
+  const [filter, setFilter] = useState('All');
+
+  async function fetchJobs() {
+    if (!signer) return;
+    const escrow = new ethers.Contract(JOB_ESCROW_ADDRESS, JobEscrowABI, signer);
+    const jobCount = await escrow.jobCounter();
+    let jobsArray = [];
+
+    for (let i = 1; i <= jobCount; i++) {
+      const job = await escrow.jobs(i);
+      jobsArray.push({ id: i, ...job });
+    }
+    setJobs(jobsArray);
+    applyFilter(jobsArray, filter);
+  }
+
+  function applyFilter(jobsArray, filter) {
+    if (filter === 'All') setFilteredJobs(jobsArray);
+    else setFilteredJobs(jobsArray.filter(j => j.status.toString() === filter));
+  }
+
+  useEffect(() => {
+    fetchJobs();
+    const interval = setInterval(fetchJobs, 10000);
+    return () => clearInterval(interval);
+  }, [signer]);
+
+  useEffect(() => { applyFilter(jobs, filter); }, [filter]);
+
+  return (
+    <div className="mt-4">
+      <h2 className="text-xl font-bold mb-2">Jobs</h2>
+      <JobFilters filter={filter} setFilter={setFilter} />
+      {filteredJobs.length === 0 && <p>No jobs available.</p>}
+      <ul className="space-y-2">
+        {filteredJobs.map(job => (
+          <li key={job.id} className="border p-2 rounded">
+            <p><strong>Job ID:</strong> {job.id}</p>
+            <p><strong>Client:</strong> {job.client}</p>
+            <p><strong>Handyman:</strong> {job.handyman}</p>
+            <p><strong>Status:</strong> {job.status}</p>
+            <p><strong>Amount:</strong> {ethers.utils.formatUnits(job.amount, 6)} USDC/WEUSD</p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+// -------------------------
+// src/components/JobFilters.jsx
+// -------------------------
+export default function JobFilters({ filter, setFilter }) {
+  return (
+    <div className="mb-2">
+      <label className="mr-2">Filter:</label>
+      <select value={filter} onChange={e => setFilter(e.target.value)} className="border px-2 py-1 rounded">
+        <option value="All">All</option>
+        <option value="0">Created</option>
+        <option value="1">Funded</option>
+        <option value="2">Accepted</option>
+        <option value="3">Completed</option>
+        <option value="4">Cancelled</option>
+        <option value="5">Disputed</option>
+      </select>
+    </div>
+  );
+}
+
+// -------------------------
+// src/components/StakingRewards.jsx
+// -------------------------
+export default function StakingRewards() {
+  // Placeholder for rewards UI (can fetch from contract / API)
+  return (
+    <div className="mt-4 border p-2 rounded">
+      <h3 className="font-bold">Staking Rewards</h3>
+      <p>Rewards info will appear here.</p>
+    </div>
+  );
+}
+
+// -------------------------
+// src/components/Notifications.jsx
+// -------------------------
+import { useEffect, useState } from 'react';
+export default function Notifications() {
+  const [notifications, setNotifications] = useState([]);
+  // Placeholder: real notifications can come from WebSocket or contract events
+
+  useEffect(() => {
+    const sample = ["Job #1 funded", "Job #2 completed"];
+    setNotifications(sample);
+  }, []);
+
+  return (
+    <div className="mt-4 border p-2 rounded">
+      <h3 className="font-bold">Notifications</h3>
+      <ul>
+        {notifications.map((note, i) => <li key={i}>{note}</li>)}
+      </ul>
+    </div>
+  );
+}
+
+// -------------------------
+// src/pages/Home.jsx
+// -------------------------
+import WalletButton from '../components/WalletButton';
+import StakeMove from '../components/StakeMove';
+import CreateJob from '../components/CreateJob';
+import FundJob from '../components/FundJob';
+import AcceptJob from '../components/AcceptJob';
+import ConfirmJob from '../components/ConfirmJob';
+import JobsList from '../components/JobsList';
+import StakingRewards from '../components/StakingRewards';
+import Notifications from '../components/Notifications';
+
+export default function Home() {
+  return (
+    <div className="p-4">
+      <header className="flex justify-between items-center mb-4">
+        <h1 className="text-2xl font-bold">Handyman DeFi Marketplace</h1>
+        <WalletButton />
+      </header>
+      <section className="mb-4">
+        <StakeMove />
+        <StakingRewards />
+      </section>
+      <section className="mb-4">
+        <CreateJob />
+        <FundJob />
+        <AcceptJob />
+        <ConfirmJob />
+      </section>
+      <section>
+        <JobsList />
+      </section>
+      <section>
+        <Notifications />
+      </section>
+    </div>
+  );
+}

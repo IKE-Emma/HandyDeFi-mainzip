@@ -1,0 +1,67 @@
+// -------------------------
+// Add Geolocation & Client Map on AcceptJob
+// src/components/AcceptJob.jsx
+// -------------------------
+import { useState, useEffect } from 'react';
+import { ethers } from 'ethers';
+import JobEscrowABI from '../contracts/JobEscrow.json';
+import { useAccount, useSigner } from 'wagmi';
+import { JOB_ESCROW_ADDRESS } from '../utils/constants';
+import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
+
+export default function AcceptJob() {
+  const { data: signer } = useSigner();
+  const { isConnected, address } = useAccount();
+  const [jobId, setJobId] = useState('');
+  const [jobLocation, setJobLocation] = useState(null);
+  const [handymanLocation, setHandymanLocation] = useState([0, 0]);
+
+  async function handleAccept() {
+    if (!signer) return;
+    const escrow = new ethers.Contract(JOB_ESCROW_ADDRESS, JobEscrowABI, signer);
+    const tx = await escrow.acceptJob(jobId);
+    await tx.wait();
+    alert('Job accepted successfully!');
+    fetchJobLocation();
+  }
+
+  async function fetchJobLocation() {
+    if (!signer) return;
+    const escrow = new ethers.Contract(JOB_ESCROW_ADDRESS, JobEscrowABI, signer);
+    const job = await escrow.jobs(jobId);
+    const lat = job.lat / 1e6;
+    const lng = job.lng / 1e6;
+    setJobLocation([lat, lng]);
+  }
+
+  useEffect(() => {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(position => {
+        setHandymanLocation([position.coords.latitude, position.coords.longitude]);
+      });
+    }
+  }, []);
+
+  if (!isConnected) return <p>Please connect wallet to accept jobs.</p>;
+
+  return (
+    <div className="mb-4">
+      <input type="number" value={jobId} onChange={e => setJobId(e.target.value)} placeholder="Job ID" className="border px-2 py-1 rounded mr-2" />
+      <button onClick={handleAccept} className="bg-green-600 text-white px-4 py-2 rounded">Accept Job</button>
+
+      {jobLocation && (
+        <div className="mt-4 h-96">
+          <MapContainer center={handymanLocation} zoom={13} style={{ height: '100%', width: '100%' }}>
+            <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution="&copy; OpenStreetMap contributors" />
+            <Marker position={handymanLocation}>
+              <Popup>Your Location</Popup>
+            </Marker>
+            <Marker position={jobLocation}>
+              <Popup>Client Location (Job #{jobId})</Popup>
+            </Marker>
+          </MapContainer>
+        </div>
+      )}
+    </div>
+  );
+}

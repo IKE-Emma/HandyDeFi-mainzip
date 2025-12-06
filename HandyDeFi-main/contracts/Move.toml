@@ -1,0 +1,14 @@
+[package]
+name = "all_work_escrow"
+version = "1.0.0"
+authors = ["All-Work DeFi Team"]
+description = "Production-ready escrow contract for All-Work DeFi on Movement Network"
+license = "MIT"
+
+[addresses]
+all_work = "0x1"
+aptos_framework = "0x1"
+movement_framework = "0x1"
+
+[dependencies]
+AptosFramework = { git = "https://github.com/aptos-labs/aptos-core.git", subdir = "aptos-move/framework/aptos-framework", rev = "testnet" }

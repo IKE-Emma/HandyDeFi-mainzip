@@ -1,0 +1,156 @@
+// React frontend for Handyman DeFi App (Movement Network)
+// Features: Wallet Connect, $MOVE staking, Post Job, Fund Job, Accept Job, Confirm Completion
+
+// -------------------------
+// 1. Install dependencies (npm)
+// -------------------------
+// npm install react react-dom wagmi viem ethers tailwindcss react-router-dom @headlessui/react @heroicons/react
+
+
+// -------------------------
+// 2. Folder structure
+// -------------------------
+/*
+src/
+├── App.jsx
+├── main.jsx
+├── components/
+│   ├── Navbar.jsx
+│   ├── WalletButton.jsx
+│   ├── StakeMove.jsx
+│   ├── CreateJob.jsx
+│   ├── FundJob.jsx
+│   ├── AcceptJob.jsx
+│   └── ConfirmJob.jsx
+├── pages/
+│   ├── Home.jsx
+│   ├── Jobs.jsx
+│   └── Profile.jsx
+├── contracts/
+│   ├── HandymanRegistry.json
+│   └── JobEscrow.json
+├── utils/
+│   └── constants.js
+└── wallet/
+    └── config.js
+*/
+
+
+// -------------------------
+// 3. Wallet Config (src/wallet/config.js)
+// -------------------------
+import { createConfig, configureChains, mainnet } from 'wagmi';
+import { injectedConnector } from 'wagmi/connectors/injected';
+import { createPublicClient, http } from 'viem';
+import { movement } from 'viem/chains';
+
+export const wagmiConfig = createConfig({
+  autoConnect: true,
+  connectors: [new injectedConnector({ chains: [movement] })],
+  publicClient: createPublicClient({ transport: http(), chain: movement }),
+});
+
+
+// -------------------------
+// 4. WalletButton Component (src/components/WalletButton.jsx)
+// -------------------------
+import { useAccount, useConnect, useDisconnect } from 'wagmi';
+
+export default function WalletButton() {
+  const { address, isConnected } = useAccount();
+  const { connect, connectors } = useConnect();
+  const { disconnect } = useDisconnect();
+
+  if (isConnected) {
+    return <button onClick={() => disconnect()} className="bg-gray-800 text-white px-4 py-2 rounded">{address.slice(0,6)}...{address.slice(-4)} (Disconnect)</button>;
+  }
+
+  return <button onClick={() => connect({ connector: connectors[0] })} className="bg-blue-600 text-white px-4 py-2 rounded">Connect Wallet</button>;
+}
+
+
+// -------------------------
+// 5. StakeMove Component (src/components/StakeMove.jsx)
+// -------------------------
+import { useState } from 'react';
+import { ethers } from 'ethers';
+import HandymanRegistryABI from '../contracts/HandymanRegistry.json';
+import { useAccount, useSigner } from 'wagmi';
+import { HANDY_REGISTRY_ADDRESS } from '../utils/constants';
+
+export default function StakeMove() {
+  const { data: signer } = useSigner();
+  const { isConnected } = useAccount();
+  const [amount, setAmount] = useState('');
+
+  async function handleStake() {
+    if (!signer) return;
+    const registry = new ethers.Contract(HANDY_REGISTRY_ADDRESS, HandymanRegistryABI, signer);
+    const tx = await registry.stake(ethers.utils.parseUnits(amount, 18));
+    await tx.wait();
+    alert('Staked successfully!');
+  }
+
+  if (!isConnected) return <p>Please connect wallet to stake $MOVE.</p>;
+
+  return (
+    <div>
+      <input type="number" value={amount} onChange={e => setAmount(e.target.value)} placeholder="Amount of $MOVE" className="border px-2 py-1 rounded" />
+      <button onClick={handleStake} className="bg-green-600 text-white px-4 py-2 ml-2 rounded">Stake</button>
+    </div>
+  );
+}
+
+
+// -------------------------
+// 6. CreateJob Component (src/components/CreateJob.jsx)
+// -------------------------
+import { useState } from 'react';
+import { ethers } from 'ethers';
+import JobEscrowABI from '../contracts/JobEscrow.json';
+import { useAccount, useSigner } from 'wagmi';
+import { JOB_ESCROW_ADDRESS } from '../utils/constants';
+
+export default function CreateJob() {
+  const { data: signer } = useSigner();
+  const { isConnected } = useAccount();
+  const [amount, setAmount] = useState('');
+
+  async function handleCreate() {
+    if (!signer) return;
+    const escrow = new ethers.Contract(JOB_ESCROW_ADDRESS, JobEscrowABI, signer);
+    const tx = await escrow.createJob(ethers.utils.parseUnits(amount, 6)); // USDC decimals 6
+    await tx.wait();
+    alert('Job created!');
+  }
+
+  if (!isConnected) return <p>Please connect wallet to create job.</p>;
+
+  return (
+    <div>
+      <input type="number" value={amount} onChange={e => setAmount(e.target.value)} placeholder="Job Amount (USDC)" className="border px-2 py-1 rounded" />
+      <button onClick={handleCreate} className="bg-blue-600 text-white px-4 py-2 ml-2 rounded">Create Job</button>
+    </div>
+  );
+}
+
+// -------------------------
+// 7. Other components (FundJob, AcceptJob, ConfirmJob) will follow similar pattern:
+// - Connect wallet
+// - Interact with JobEscrow contract via ethers.js
+// - Update UI based on tx status
+// -------------------------
+
+// -------------------------
+// 8. constants.js
+// -------------------------
+export const HANDY_REGISTRY_ADDRESS = '0xYourHandymanRegistryAddress';
+export const JOB_ESCROW_ADDRESS = '0xYourJobEscrowAddress';
+
+// -------------------------
+// This boilerplate allows users to:
+// 1. Connect wallets on Movement Network
+// 2. Stake $MOVE to appear as handymen
+// 3. Create jobs paid in USDC / WEUSD
+// 4. Fund, accept, and confirm jobs
+// -------------------------

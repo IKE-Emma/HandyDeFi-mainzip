@@ -1,0 +1,166 @@
+Below is the fully updated MVP description with the new name AllWork DeFi and integration of $MOVE, USDC, and WEUSD as the supported payment and escrow tokens.
+
+⸻
+
+🔧 AllWork DeFi — MVP Description (Updated with $MOVE, USDC, WEUSD)
+
+AllWork DeFi is a decentralized, blockchain-powered work marketplace that connects clients and service providers (handymen, artisans, cleaners, technicians, etc.), using smart-contract escrow secured by $MOVE, USDC, or WEUSD.
+
+This version focuses strictly on the Minimum Viable Product, optimized for the Movement Network ecosystem.
+
+⸻
+
+1. Core Problem (MVP Scope)
+
+People need trusted service providers and guaranteed payment.
+Providers want fast payouts and no platform middlemen.
+
+AllWork DeFi solves this with:
+	•	Smart-contract escrow
+	•	Stable, secure tokens (USDC, WEUSD)
+	•	Fast, low-cost Movement blockchain transactions
+	•	Optional $MOVE token support for fees/incentives
+
+⸻
+
+2. MVP Users
+
+Client:
+
+Requests a task (e.g., plumbing, repair, cleaning).
+
+Worker (Handyman/Service Provider):
+
+Accepts the job and gets paid on completion.
+
+⸻
+
+3. Core MVP Features
+
+A. Job Posting (Client)
+
+Clients can:
+	•	Create job posts with title, description, budget
+	•	Select payment token: USDC, WEUSD, or $MOVE
+	•	Add the job location (shown on map)
+	•	Deposit funds into smart-contract escrow
+
+This ensures only funded jobs appear to workers.
+
+⸻
+
+B. Job Discovery (Worker)
+
+Workers can:
+	•	See available jobs filtered by distance & category
+	•	View details: description, price, token type, location
+	•	Accept a job → client receives confirmation
+
+⸻
+
+C. Smart-Contract Escrow (Supports: USDC, WEUSD, $MOVE)
+
+Escrow is the heart of the MVP.
+
+Flow:
+	1.	Client posts a job → funds locked in escrow
+	2.	Worker completes the job
+	3.	Both client and worker confirm completion
+	4.	Escrow releases payment in chosen token
+
+Tokens supported:
+	•	USDC → Stable, trusted, predictable
+	•	WEUSD → Pegged 1:1 to USDC (low fees on Movement)
+	•	$MOVE → For those who prefer native token payments
+
+Dispute flow is manual at MVP stage.
+
+⸻
+
+D. Job Completion + Two-Way Confirmation
+
+To release funds:
+	•	Worker marks “Completed”
+	•	Client confirms
+	•	Smart contract pays worker instantly
+
+This dual confirmation builds trust and prevents fraud.
+
+⸻
+
+E. Basic Reputation System
+
+A simple MVP-level rating system:
+	•	1–5 star rating per job
+	•	Reputation score displays on worker profile
+
+Advanced reputation models come later.
+
+⸻
+
+4. Optional MVP Features (Only if simple)
+	•	Minimal in-app chat
+	•	Push notifications
+	•	Worker earnings dashboard
+	•	Client job history
+
+⸻
+
+5. What’s Not Included in MVP
+
+(Not needed yet)
+	•	Governance
+	•	Token staking
+	•	Worker NFTs
+	•	Automated dispute resolution
+	•	Advanced KYC/verification
+	•	Multi-chain support
+	•	AI matching engine
+
+These come Post-MVP.
+
+⸻
+
+6. MVP Token Flow (Simple)
+
+Client Side:
+	•	Chooses payment token (USDC, WEUSD, or $MOVE)
+	•	Smart contract locks deposit
+
+Worker Side:
+	•	Completes job
+	•	Confirms completion
+	•	Receives payout in same token
+
+Platform:
+	•	Gas fees paid in $MOVE
+	•	Optional small platform fee (in any of the tokens)
+
+⸻
+
+7. MVP Success Indicators
+
+You know the MVP is working if:
+	•	Jobs are successfully posted and funded
+	•	Workers accept and complete tasks
+	•	Payments release instantly without dispute
+	•	Users understand the process easily
+	•	The escrow is smooth with USDC, WEUSD, $MOVE
+
+⸻
+
+8. One-Sentence Output
+
+AllWork DeFi MVP = a decentralized job marketplace with map-based job discovery, dual-confirmation escrow, and payments secured by USDC, WEUSD, and $MOVE on the Movement Network.
+
+⸻
+
+If you want, I can now build:
+
+🔥 A pitch deck
+🔥 A whitepaper-style technical overview
+🔥 The full smart contract code (Solidity + MoveVM compatible version)
+🔥 Tokenomics for $AWD (if you want one)
+🔥 Roadmap (MVP → V1 → V2)
+
+Just tell me what you want next.

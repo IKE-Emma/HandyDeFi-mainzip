@@ -1,0 +1,97 @@
+// -------------------------
+// 8. FundJob Component (src/components/FundJob.jsx)
+// -------------------------
+import { useState } from 'react';
+import { ethers } from 'ethers';
+import JobEscrowABI from '../contracts/JobEscrow.json';
+import { useAccount, useSigner } from 'wagmi';
+import { JOB_ESCROW_ADDRESS } from '../utils/constants';
+
+export default function FundJob() {
+  const { data: signer } = useSigner();
+  const { isConnected } = useAccount();
+  const [jobId, setJobId] = useState('');
+
+  async function handleFund() {
+    if (!signer) return;
+    const escrow = new ethers.Contract(JOB_ESCROW_ADDRESS, JobEscrowABI, signer);
+    const tx = await escrow.fundJob(jobId);
+    await tx.wait();
+    alert('Job funded successfully!');
+  }
+
+  if (!isConnected) return <p>Please connect wallet to fund jobs.</p>;
+
+  return (
+    <div>
+      <input type="number" value={jobId} onChange={e => setJobId(e.target.value)} placeholder="Job ID" className="border px-2 py-1 rounded" />
+      <button onClick={handleFund} className="bg-yellow-600 text-white px-4 py-2 ml-2 rounded">Fund Job</button>
+    </div>
+  );
+}
+
+
+// -------------------------
+// 9. AcceptJob Component (src/components/AcceptJob.jsx)
+// -------------------------
+import { useState } from 'react';
+import { ethers } from 'ethers';
+import JobEscrowABI from '../contracts/JobEscrow.json';
+import { useAccount, useSigner } from 'wagmi';
+import { JOB_ESCROW_ADDRESS } from '../utils/constants';
+
+export default function AcceptJob() {
+  const { data: signer } = useSigner();
+  const { isConnected } = useAccount();
+  const [jobId, setJobId] = useState('');
+
+  async function handleAccept() {
+    if (!signer) return;
+    const escrow = new ethers.Contract(JOB_ESCROW_ADDRESS, JobEscrowABI, signer);
+    const tx = await escrow.acceptJob(jobId);
+    await tx.wait();
+    alert('Job accepted successfully!');
+  }
+
+  if (!isConnected) return <p>Please connect wallet to accept jobs.</p>;
+
+  return (
+    <div>
+      <input type="number" value={jobId} onChange={e => setJobId(e.target.value)} placeholder="Job ID" className="border px-2 py-1 rounded" />
+      <button onClick={handleAccept} className="bg-green-600 text-white px-4 py-2 ml-2 rounded">Accept Job</button>
+    </div>
+  );
+}
+
+
+// -------------------------
+// 10. ConfirmJob Component (src/components/ConfirmJob.jsx)
+// -------------------------
+import { useState } from 'react';
+import { ethers } from 'ethers';
+import JobEscrowABI from '../contracts/JobEscrow.json';
+import { useAccount, useSigner } from 'wagmi';
+import { JOB_ESCROW_ADDRESS } from '../utils/constants';
+
+export default function ConfirmJob() {
+  const { data: signer } = useSigner();
+  const { isConnected } = useAccount();
+  const [jobId, setJobId] = useState('');
+
+  async function handleConfirm() {
+    if (!signer) return;
+    const escrow = new ethers.Contract(JOB_ESCROW_ADDRESS, JobEscrowABI, signer);
+    const tx = await escrow.confirmCompletion(jobId);
+    await tx.wait();
+    alert('Job confirmed and funds released!');
+  }
+
+  if (!isConnected) return <p>Please connect wallet to confirm jobs.</p>;
+
+  return (
+    <div>
+      <input type="number" value={jobId} onChange={e => setJobId(e.target.value)} placeholder="Job ID" className="border px-2 py-1 rounded" />
+      <button onClick={handleConfirm} className="bg-blue-600 text-white px-4 py-2 ml-2 rounded">Confirm Completion</button>
+    </div>
+  );
+}

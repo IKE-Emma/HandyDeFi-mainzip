@@ -1,0 +1,99 @@
+module pixel_canvas::canvas {
+    use std::option::{Self, Option};
+    use std::vector;
+    use aptos_framework::timestamp;
+
+    /// Errors
+    const EINVALID_COORDINATES: u64 = 1;
+    const EINVALID_COLOR: u64 = 2;
+    const EINVALID_PIXEL: u64 = 3;
+
+    /// The canvas is 100x100 pixels
+    const CANVAS_SIZE: u64 = 100;
+
+    /// A pixel on the canvas
+    struct Pixel has store, copy, drop {
+        x: u64,
+        y: u64,
+        r: u8,
+        g: u8,
+        b: u8,
+        last_updated: u64,
+    }
+
+    /// The canvas state
+    struct Canvas has key {
+        pixels: vector<Pixel>,
+    }
+
+    fun init_module(account: &signer) {
+        let canvas = Canvas {
+            pixels: vector::empty()
+        };
+        move_to(account, canvas);
+    }
+
+    /// Place a pixel on the canvas
+    public entry fun place_pixel(
+        _account: &signer,
+        x: u64,
+        y: u64,
+        r: u8,
+        g: u8,
+        b: u8
+    ) acquires Canvas {
+        assert!(x < CANVAS_SIZE && y < CANVAS_SIZE, EINVALID_COORDINATES);
+        
+        let canvas = borrow_global_mut<Canvas>(@pixel_canvas);
+        let pixel = Pixel {
+            x,
+            y,
+            r,
+            g,
+            b,
+            last_updated: timestamp::now_seconds()
+        };
+
+        // Update or add the pixel
+        let index = 0;
+        let len = vector::length(&canvas.pixels);
+        let found = false;
+
+        while (index < len) {
+            let current_pixel = vector::borrow(&canvas.pixels, index);
+            if (current_pixel.x == x && current_pixel.y == y) {
+                *vector::borrow_mut(&mut canvas.pixels, index) = pixel;
+                found = true;
+                break
+            };
+            index = index + 1;
+        };
+
+        if (!found) {
+            vector::push_back(&mut canvas.pixels, pixel);
+        };
+    }
+
+    #[view]
+    public fun get_pixels(): vector<Pixel> acquires Canvas {
+        let canvas = borrow_global<Canvas>(@pixel_canvas);
+        canvas.pixels
+    }
+
+    #[view]
+    public fun get_pixel(x: u64, y: u64): Option<Pixel> acquires Canvas {
+        let canvas = borrow_global<Canvas>(@pixel_canvas);
+        let index = 0;
+        let len = vector::length(&canvas.pixels);
+
+        while (index < len) {
+            let pixel = vector::borrow(&canvas.pixels, index);
+            if (pixel.x == x && pixel.y == y) {
+                return option::some(*pixel)
+            };
+            index = index + 1;
+        };
+
+        option::none()
+    }
+}
