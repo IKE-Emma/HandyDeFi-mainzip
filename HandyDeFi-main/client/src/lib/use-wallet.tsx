@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, ReactNode, useEffect } from 'react';
 import { useToast } from '@/hooks/use-toast';
-import { getAccountBalance, stakeTokens, swapTokens, verifyTestnetConnection, getFaucetUrl, openFaucet } from './testnet-service';
+import { getAccountBalance, stakeTokens, swapTokens, verifyTestnetConnection, getFaucetUrl, openFaucet, claimFromFaucet, getExplorerUrl } from './testnet-service';
 import type { Transaction } from '@/components/TransactionConfirmation';
 
 type WalletContextType = {
@@ -38,29 +38,27 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const [isConnecting, setIsConnecting] = useState(false);
   const [user, setUser] = useState(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
-  const [balance, setBalance] = useState(1500);
+  const [balance, setBalance] = useState(0);
   const [stakedBalance, setStakedBalance] = useState(0);
-  const [usdc, setUsdc] = useState(500);
-  const [weusd, setWeusd] = useState(750);
+  const [usdc, setUsdc] = useState(0);
+  const [weusd, setWeusd] = useState(0);
   const [isTestnet, setIsTestnet] = useState(import.meta.env.VITE_ENVIRONMENT === 'testnet');
   const [pendingTransaction, setPendingTransaction] = useState<Transaction | null>(null);
   const [isSigningTransaction, setIsSigningTransaction] = useState(false);
   const [transactionCallback, setTransactionCallback] = useState<(() => Promise<void>) | null>(null);
-  const [initialBalancesSet, setInitialBalancesSet] = useState(false);
   const { toast } = useToast();
 
   // Fetch all balances from testnet
   const fetchBalances = async (addr: string) => {
     try {
-      // Use mock balances since faucet isn't working yet
-      // Only set initial balances once on first load
-      if (!initialBalancesSet) {
-        setBalance(1500);
-        setUsdc(500);
-        setWeusd(750);
-        setInitialBalancesSet(true);
-        console.log('Using mock balances: MOVE=1500, USDC=500, WEUSD=750');
-      }
+      const moveBalance = await getAccountBalance(addr, 'MOVE');
+      const usdcBalance = await getAccountBalance(addr, 'USDC');
+      const weusdBalance = await getAccountBalance(addr, 'WEUSD');
+      
+      setBalance(moveBalance || 0);
+      setUsdc(usdcBalance || 0);
+      setWeusd(weusdBalance || 0);
+      console.log(`Fetched balances: MOVE=${moveBalance}, USDC=${usdcBalance}, WEUSD=${weusdBalance}`);
     } catch (err) {
       console.warn('Could not fetch testnet balances:', err);
     }
@@ -78,12 +76,9 @@ export function WalletProvider({ children }: { children: ReactNode }) {
             setUser(privySession);
             setIsConnected(true);
 
-            // Fetch initial balances once
+            // Fetch initial balances from blockchain
             console.log('Fetching initial balances...');
-            setBalance(1500);
-            setUsdc(500);
-            setWeusd(750);
-            console.log('Using mock balances: MOVE=1500, USDC=500, WEUSD=750');
+            await fetchBalances(privySession.address);
           }
         }
       } catch (e) {
@@ -467,28 +462,34 @@ export function WalletProvider({ children }: { children: ReactNode }) {
 
     try {
       toast({
-        title: "Opening Faucet",
-        description: "Opening Movement Network faucet to claim testnet tokens...",
+        title: "Claiming Tokens",
+        description: "Requesting MOVE tokens from faucet...",
       });
       
-      // Open the faucet window
-      openFaucet(address);
+      const result = await claimFromFaucet(address);
       
-      // After 2 seconds, refresh balances to show any newly claimed tokens
-      setTimeout(() => {
-        refreshBalances();
+      if (result.success) {
         toast({
-          title: "Faucet Opened",
-          description: "Claim your MOVE tokens and refresh your wallet",
+          title: "Tokens Claimed!",
+          description: `Received ${result.amount} MOVE. ${result.txHash ? `TX: ${result.txHash.slice(0, 10)}...` : ''}`,
         });
-      }, 2000);
+        
+        setTimeout(() => refreshBalances(), 3000);
+      } else {
+        toast({
+          title: "Using Web Faucet",
+          description: "Opening Movement Network faucet...",
+        });
+        openFaucet(address);
+        setTimeout(() => refreshBalances(), 5000);
+      }
     } catch (error) {
       console.error('Error claiming faucet tokens:', error);
       toast({
-        title: "Faucet Error",
-        description: "Could not open faucet. Please try again.",
-        variant: "destructive",
+        title: "Opening Web Faucet",
+        description: "Opening Movement Network faucet as fallback...",
       });
+      openFaucet(address);
     }
   };
 
